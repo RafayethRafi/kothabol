@@ -68,10 +68,13 @@ struct PillView: View {
   private func show(_ problem: PillModel.Problem) -> some View {
     HStack(spacing: Theme.medium) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(problem.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
+        Text(problem.title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).lineLimit(2)
         if let text = problem.text { Text(text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).lineLimit(1) }
       }
+      // a fixed width where it breaks: the pill takes its size from the text, and must know the lines
+      .frame(width: problem.title.count > 44 ? 260 : nil, alignment: .leading)
       .frame(maxWidth: 260, alignment: .leading)
+      .fixedSize(horizontal: false, vertical: true)
       if problem.text != nil { Button("Copy", action: copy) }
       switch problem.button {
       case .accessibility: Button("Allow…") { press(.accessibility) }

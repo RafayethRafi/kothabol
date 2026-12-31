@@ -7,6 +7,8 @@ import SwiftUI
   private var status: NSStatusItem?
   private(set) var controller: DictationController!
   private let settings = Settings()
+  private let windows = Windows()
+  private var home: Home!
 
   static var folder: URL {
     #if DEBUG
@@ -22,8 +24,35 @@ import SwiftUI
     let store = ModelStore(manifest: manifest, folder: Self.folder.appending(path: "Models"))
     let history = try? History(file: Self.folder.appending(path: "History.db"))
     if settings.historyDays > 0 { try? history?.delete(olderThan: .now.addingTimeInterval(-86400 * Double(settings.historyDays))) }
+    let downloads = Downloads(store)
+    home = Home(settings: settings, downloads: downloads, history: history)
+    #if DEBUG
+      if let folder = ProcessInfo.processInfo.environment["KOTHABOL_SNAPSHOTS"] {
+        NSApp.setActivationPolicy(.accessory)
+        Snapshot.all(home, to: URL(fileURLWithPath: folder))
+        exit(0)
+      }
+    #endif
     controller = DictationController(settings: settings, store: store, history: history, source: source())
     controller.lookChanged = { [weak self] in self?.show($0) }
+    controller.openModels = { [weak self] in self?.openSettings(.languages) }
+    downloads.arrived = { [weak self] code in
+      // the first language that is there is the one to use
+      guard let self else { return }
+      if !settings.languages.contains(code) { settings.languages.append(code) }
+      guard !store.isReady(settings.language) else { return }
+      settings.language = code
+    }
+    home.applyShortcuts = { [weak self] in self?.controller.applyShortcuts() ?? true }
+    home.accessibilityChanged = { [weak self] in self?.controller.shortcuts.watchModifiers() }
+    home.finishSetup = { [weak self] in
+      self?.settings.isSetUp = true
+      self?.windows.close("Welcome to Kothabol")
+    }
+    // sent by the system when the user changes the list; it arrives a moment before the change does
+    DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { self?.home.refresh() } }
+    }
 
     NSApp.setActivationPolicy(.accessory)
     NSApp.mainMenu = MainMenu.make()
@@ -34,6 +63,21 @@ import SwiftUI
     item.menu = menu
     status = item
     show(.idle)
+    if !settings.isSetUp { openSetup() }
+  }
+
+  private func openSetup() { windows.show("Welcome to Kothabol", SetupView(home: home)) }
+
+  private func openSettings(_ tab: SettingsView.Tab = .general) {
+    home.downloads.refresh()
+    windows.close("Settings")
+    windows.show("Settings", SettingsView(home: home, tab: tab))
+  }
+
+  /// A second start from the Finder, when the icon cannot be found in the menu bar.
+  func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
+    if !visible { if settings.isSetUp { openSettings() } else { openSetup() } }
+    return true
   }
 
   private func source() -> SoundSource {
@@ -50,7 +94,8 @@ import SwiftUI
 
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    menu.addItem(Item("Start Dictation") { [weak self] in self?.controller.toggle() })
+    menu.autoenablesItems = false
+    menu.addItem(Item("\(controller.isBusy ? "Stop" : "Start") Dictation  (\(settings.shortcut.name))") { [weak self] in self?.controller.toggle() })
     let last = Item("Copy Last Dictation") { [weak self] in self?.controller.copyLast() }
     last.isEnabled = !controller.lastText.isEmpty
     menu.addItem(last)
@@ -60,6 +105,13 @@ import SwiftUI
       item.state = code == settings.language ? .on : .off
       menu.addItem(item)
     }
+    menu.addItem(.separator())
+    if !settings.isSetUp || !Permissions.accessibility || Permissions.microphone != .allowed { menu.addItem(Item("Finish Setup…") { [weak self] in self?.openSetup() }) }
+    menu.addItem(Item("History…") { [weak self] in
+      guard let self else { return }
+      windows.show("History", resizable: true, HistoryView(history: home.history))
+    })
+    menu.addItem(Item("Settings…", key: ",") { [weak self] in self?.openSettings() })
     menu.addItem(.separator())
     menu.addItem(NSMenuItem(title: "Quit Kothabol", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
   }

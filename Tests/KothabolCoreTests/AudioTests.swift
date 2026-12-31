@@ -17,20 +17,27 @@ import Testing
   }
 
   @Test func theRingWorksBetweenTwoThreads() async {
-    let ring = SampleRing(capacity: 4096), total = 300_000
+    let ring = SampleRing(capacity: 4096), total = 300_000, taken = Counter()
     let writer = Thread {
       var next = 0
       while next < total {
-        // like a callback: 512 samples, only when there is room, so nothing may be lost here
-        if next - Int(ring.written) == 0 { ring.write((next..<min(next + 512, total)).map(Float.init)); next = min(next + 512, total) }
-        usleep(50)
+        let end = min(next + 512, total)
+        // only when there is room, so not one sample may be lost or changed
+        guard end - taken.value <= 4096 else { usleep(50); continue }
+        ring.write((next..<end).map(Float.init))
+        next = end
       }
     }
     writer.start()
-    var got: [Float] = []
-    while got.count < total && ring.dropped == 0 { got += ring.read() }
-    #expect(ring.dropped == 0)
-    #expect(got == (0..<total).map(Float.init))
+    var count = 0, firstWrong: Int?
+    while count < total, ring.dropped == 0, firstWrong == nil {
+      for sample in ring.read() {
+        if sample != Float(count), firstWrong == nil { firstWrong = count }
+        count += 1
+      }
+      taken.value = count
+    }
+    #expect(ring.dropped == 0 && firstWrong == nil && count == total)
   }
 
   @Test(arguments: [8000.0, 16000, 44100, 48000, 96000])
@@ -47,5 +54,14 @@ import Testing
     #expect(abs(Double(crossings) - tone * seconds) <= 2)
     let steps = zip(output, output.dropFirst()).map { abs($0 - $1) }.max() ?? 1
     #expect(steps < 0.1)
+  }
+}
+
+private final class Counter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var count = 0
+  var value: Int {
+    get { lock.withLock { count } }
+    set { lock.withLock { count = newValue } }
   }
 }

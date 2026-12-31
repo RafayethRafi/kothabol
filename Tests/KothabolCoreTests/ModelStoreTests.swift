@@ -7,7 +7,7 @@ import Testing
 
 /// A web server for one file that can cut, change and refuse.
 private final class Server: @unchecked Sendable {
-  enum Mode { case good, cut(Int), changed, status(Int), endless, ignoresRanges, insecureRedirect }
+  enum Mode { case good, cut(Int, after: Double), changed, status(Int), endless, ignoresRanges, insecureRedirect }
   private let listener: NWListener, body: Data, lock = NSLock()
   private var mode = Mode.good, asked: [String] = []
 
@@ -42,9 +42,11 @@ private final class Server: @unchecked Sendable {
         if case .endless = mode { content += Data(count: 1 << 20) }
         content = content.dropFirst(from)
         head = "HTTP/1.1 \(from > 0 ? "206 Partial" : "200 OK")\r\nContent-Length: \(content.count)\r\n"
-        if case .cut(let count) = mode { content = content.prefix(count) }
+        if case .cut(let count, _) = mode { content = content.prefix(count) }
       }
-      connection.send(content: Data((head + "Connection: close\r\n\r\n").utf8) + content, completion: .contentProcessed { _ in connection.cancel() })
+      connection.send(content: Data((head + "Connection: close\r\n\r\n").utf8) + content, completion: .contentProcessed { _ in
+        if case .cut(_, let time) = mode { DispatchQueue.global().asyncAfter(deadline: .now() + time) { connection.cancel() } } else { connection.cancel() }
+      })
     }
   }
 }
@@ -88,20 +90,26 @@ private func hex(_ data: Data) -> String { SHA256.hash(data: data).map { String(
     #expect(!store.isReady("en") && store.has(Manifest.voiceActivity))
   }
 
-  @Test func aCutDownloadGoesOnWhereItEnded() async throws {
+  /// If the connection breaks at once, macOS can throw away what had arrived but was not handed over yet. Then there is
+  /// less to go on from, but it must be exactly what is in the file.
+  @Test(arguments: [0, 0.5]) func aCutDownloadGoesOnWhereItEnded(time: Double) async throws {
     let server = try await Server(packed), store = store(server)
-    server.set(.cut(1000))
+    defer { withExtendedLifetime(server) {} }
+    server.set(.cut(1000, after: time))
     await #expect(throws: ModelError.offline) { try await store.download("en") { _ in } }
     #expect(!store.has("a.tzf"))
+    let part = try #require(try FileManager.default.contentsOfDirectory(at: store.folder.appending(path: "Partial"), includingPropertiesForKeys: nil).first)
+    let kept = try Data(contentsOf: part)
+    #expect(kept == packed.prefix(kept.count) && (kept.count == 1000 || time == 0))
     server.set(.good)
     try await store.download("en") { _ in }
-    #expect(store.isReady("en"))
-    #expect(server.ranges[1].lowercased() == "range: bytes=1000-")
+    #expect(try Data(contentsOf: store.verified("a.tzf")) == plain)
+    #expect(server.ranges[1].lowercased() == (kept.isEmpty ? "none" : "range: bytes=\(kept.count)-"))
   }
 
   @Test func aServerWithoutRangesStartsAgain() async throws {
     let server = try await Server(packed), store = store(server)
-    server.set(.cut(1000))
+    server.set(.cut(1000, after: 0.5))
     try? await store.download("en") { _ in }
     server.set(.ignoresRanges)
     try await store.download("en") { _ in }
@@ -145,6 +153,21 @@ private func hex(_ data: Data) -> String { SHA256.hash(data: data).map { String(
     await #expect(throws: CancellationError.self) { try await task.value }
     try await store.download("en") { _ in }
     #expect(store.isReady("en"))
+  }
+
+  /// About 35 MB from the real server, so only when asked for.
+  @Test(.enabled(if: ProcessInfo.processInfo.environment["KOTHABOL_TEST_NETWORK"] != nil)) func theRealServerAnswers() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let store = ModelStore(manifest: try Manifest(contentsOf: root.appending(path: "Resources/models.json")), folder: folder.appending(path: "real"))
+    let half = Steps(), task = Task { try await store.download("en") { half.add($0) } }
+    while (half.all.last ?? 0) < 0.3, !task.isCancelled { try await Task.sleep(for: .milliseconds(20)) }
+    task.cancel()
+    await #expect(throws: CancellationError.self) { try await task.value }
+    let rest = Steps()
+    try await store.download("en") { rest.add($0) }
+    #expect((rest.all.first ?? 0) > 0.25, "it goes on, and does not begin again")
+    _ = try (store.verified("en-ru-uk.tzf"), store.verified(Manifest.voiceActivity))
+    try FileManager.default.removeItem(at: folder)
   }
 
   @Test func theOfficialListIsComplete() throws {
