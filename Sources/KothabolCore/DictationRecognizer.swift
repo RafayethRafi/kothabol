@@ -15,12 +15,12 @@ public final class DictationRecognizer: @unchecked Sendable {
 
   private let queue = DispatchQueue(label: "kothabol.dictation", qos: .userInteractive)
   private let ring: SampleRing
-  private let model: @Sendable () throws -> SpeechModel
-  private let language: String
+  private let model: @Sendable (_ language: String) throws -> SpeechModel
   private let context: String
   private let preview: (@Sendable (String) -> Void)?
 
   // used on the queue only
+  private var language: String
   private var timer: DispatchSourceTimer?
   private var resampler: Resampler?
   private var recording: RecordingRecognition?
@@ -35,7 +35,7 @@ public final class DictationRecognizer: @unchecked Sendable {
   /// meanwhile. `preview`: gets the words so far, on the queue.
   public init(
     ring: SampleRing, language: String, context: String = "", preview: (@Sendable (String) -> Void)? = nil,
-    model: @escaping @Sendable () throws -> SpeechModel
+    model: @escaping @Sendable (_ language: String) throws -> SpeechModel
   ) {
     (self.ring, self.language, self.context, self.preview, self.model) = (ring, language, context, preview, model)
   }
@@ -44,17 +44,32 @@ public final class DictationRecognizer: @unchecked Sendable {
   public func start(rate: Double) {
     queue.async { [self] in
       resampler = Resampler(from: rate)
-      do {
-        let model = try model()
-        recording = try RecordingRecognition(model, language: language, context: context)
-        if preview != nil { live = try LiveRecognition(model, language: language, context: context) }
-      } catch { problem = error }
+      open()
       let timer = DispatchSource.makeTimerSource(queue: queue)
       timer.schedule(deadline: .now(), repeating: .milliseconds(60), leeway: .milliseconds(10))
       timer.setEventHandler { [weak self] in self?.step() }
       timer.activate()
       self.timer = timer
     }
+  }
+
+  /// The whole dictation so far is recognized again in another language: nobody has to repeat what they said.
+  public func change(to language: String) {
+    queue.async { [self] in
+      guard !over, language != self.language else { return }
+      self.language = language
+      (recording, live, words, liveFinal, problem) = (nil, nil, [], [], nil)
+      open()
+      recognize(audio)
+    }
+  }
+
+  private func open() {
+    do {
+      let model = try model(language)
+      recording = try RecordingRecognition(model, language: language, context: context)
+      if preview != nil { live = try LiveRecognition(model, language: language, context: context) }
+    } catch { problem = error }
   }
 
   /// The microphone is off: recognizes what is left. The caller must not write to the ring any more.
@@ -89,6 +104,10 @@ public final class DictationRecognizer: @unchecked Sendable {
     let ready = resampler.convert(samples, last: last)
     guard !ready.isEmpty else { return }
     audio += ready
+    recognize(ready)
+  }
+
+  private func recognize(_ ready: [Float]) {
     words += recording?.push(ready).flatMap { $0 } ?? []
     guard let live, let preview else { return }
     // in small pieces, so that words also show one after the other when there is something to catch up on
@@ -120,7 +139,7 @@ public final class DictationRecognizer: @unchecked Sendable {
 
   /// Live mode over the whole audio, if it hears more.
   private func moreComplete() -> String {
-    guard let model = try? model(), let live = try? LiveRecognition(model, language: language, context: context) else { return words.sentence }
+    guard let model = try? model(language), let live = try? LiveRecognition(model, language: language, context: context) else { return words.sentence }
     var other: [Word] = []
     for start in stride(from: 0, to: audio.count, by: 3200) {
       other += live.push(Array(audio[start..<min(start + 3200, audio.count)])).final

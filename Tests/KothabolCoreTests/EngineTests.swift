@@ -15,7 +15,7 @@ private let words = "And so my fellow Americans. Ask not what your country can d
   /// The way of a dictation, from the audio callback's buffer to the text, at a microphone's rate.
   private func dictate(_ samples: [Float], rate: Double, preview: (@Sendable (String) -> Void)? = nil) async throws -> DictationRecognizer.Result {
     let ring = SampleRing(capacity: 1 << 21), model = try #require(Self.english)
-    let recognizer = DictationRecognizer(ring: ring, language: "en", preview: preview) { model }
+    let recognizer = DictationRecognizer(ring: ring, language: "en", preview: preview) { _ in model }
     recognizer.start(rate: rate)
     for start in stride(from: 0, to: samples.count, by: 4096) {
       ring.write(Array(samples[start..<min(start + 4096, samples.count)]))
@@ -50,6 +50,17 @@ private let words = "And so my fellow Americans. Ask not what your country can d
     #expect(seen.texts.first.map { $0.count < 60 } == true)
   }
 
+  @Test func theLanguageCanChangeInTheMiddle() async throws {
+    let (samples, rate) = try WaveFile.read(kennedy), ring = SampleRing(capacity: 1 << 20), model = try #require(Self.english)
+    let recognizer = DictationRecognizer(ring: ring, language: "ru") { _ in model }
+    recognizer.start(rate: rate)
+    ring.write(Array(samples[..<90000]))
+    try await Task.sleep(for: .milliseconds(300))
+    recognizer.change(to: "en")
+    ring.write(Array(samples[90000...]))
+    #expect(try await recognizer.finish().text == words)
+  }
+
   @Test func liveAndRecordingAgree() throws {
     let model = try #require(Self.english), (samples, _) = try WaveFile.read(kennedy)
     let live = try LiveRecognition(model, language: "en"), recording = try RecordingRecognition(model, language: "en")
@@ -70,10 +81,10 @@ private let words = "And so my fellow Americans. Ask not what your country can d
   @Test func problemsAreErrorsNotCrashes() async throws {
     #expect(throws: EngineError.self) { try SpeechModel(recognizer: kennedy, voiceActivity: kennedy, threads: 1) }
     #expect(throws: EngineError.self) { try LiveRecognition(try #require(Self.english), language: "bn") }
-    let recognizer = DictationRecognizer(ring: SampleRing(capacity: 1024), language: "en") { throw EngineError.cannotLoad("no file") }
+    let recognizer = DictationRecognizer(ring: SampleRing(capacity: 1024), language: "en") { _ in throw EngineError.cannotLoad("no file") }
     recognizer.start(rate: 48000)
     await #expect(throws: EngineError.cannotLoad("no file")) { try await recognizer.finish() }
-    let cancelled = DictationRecognizer(ring: SampleRing(capacity: 1024), language: "en") { throw EngineError.cannotLoad("no file") }
+    let cancelled = DictationRecognizer(ring: SampleRing(capacity: 1024), language: "en") { _ in throw EngineError.cannotLoad("no file") }
     cancelled.start(rate: 48000)
     cancelled.cancel()
     await #expect(throws: CancellationError.self) { try await cancelled.finish() }

@@ -17,6 +17,7 @@ let package = Package(
     // microphone, other apps' text fields, shortcuts, permissions
     .target(name: "KothabolSystem", dependencies: ["KothabolCore", "CSampleRing"]),
     .executableTarget(name: "Kothabol", dependencies: ["KothabolCore", "KothabolSystem"]),
+    .testTarget(name: "KothabolSystemTests", dependencies: ["KothabolSystem"]),
     .testTarget(name: "KothabolCoreTests", dependencies: ["KothabolCore"], resources: [.copy("Fixtures")]),
   ]
 )
