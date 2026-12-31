@@ -15,6 +15,7 @@ import SwiftUI
   /// Applies the shortcuts; false if the system refuses one.
   @ObservationIgnored var applyShortcuts: () -> Bool = { true }
   @ObservationIgnored var finishSetup: () -> Void = {}
+  @ObservationIgnored var showHistory: () -> Void = {}
 
   init(settings: Settings, downloads: Downloads, history: History?) { (self.settings, self.downloads, self.history) = (settings, downloads, history) }
 
@@ -176,7 +177,7 @@ struct SettingsView: View {
       LanguageSettings(home: home).tabItem { Label("Languages", systemImage: "globe") }.tag(Tab.languages)
       PrivacySettings(home: home).tabItem { Label("Privacy", systemImage: "hand.raised") }.tag(Tab.privacy)
     }
-    .frame(width: 500, height: 400)
+    .frame(width: 500, height: 430)
   }
 }
 
@@ -195,6 +196,7 @@ struct GeneralSettings: View {
       } footer: {
         Note(warning.isEmpty ? "Hold it while you speak, or tap it to start and again to stop. Escape cancels." : warning, isWarning: !warning.isEmpty)
       }
+      Section { LabeledContent("What I dictated") { Button("Show History", action: home.showHistory) } }
       Section {
         Picker("Microphone", selection: $settings.microphone) {
           Text("Automatic").tag(String?.none)

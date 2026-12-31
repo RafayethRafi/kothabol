@@ -35,6 +35,10 @@ Or with [Homebrew](https://brew.sh): `brew install --cask rafayethrafi/tap/kotha
 | Escape | cancel: nothing is written |
 | ⌃⌥L | next language, also in the middle of a dictation |
 
+What you dictated is under **History**: in the menu of the menu bar icon and in the settings.
+
+Is the icon not in the menu bar? macOS hides icons when there are too many. Open Kothabol again, and its settings appear.
+
 Shortcuts, microphone, names and rare words, replacements ("my address" becomes your address), spoken commands and the removal of "um" are in the settings.
 
 For Bangla with some English words in it, use Bangla.

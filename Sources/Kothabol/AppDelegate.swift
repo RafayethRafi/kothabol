@@ -50,6 +50,7 @@ import SwiftUI
       // back from the system's settings, without looking for the window
       if home.accessibility { windows.raise("Welcome to Kothabol") }
     }
+    home.showHistory = { [weak self] in self?.showHistory() }
     home.finishSetup = { [weak self] in
       self?.settings.isSetUp = true
       self?.windows.close("Welcome to Kothabol")
@@ -61,6 +62,15 @@ import SwiftUI
 
     NSApp.setActivationPolicy(.accessory)
     NSApp.mainMenu = MainMenu.make()
+    if let own = NSApp.mainMenu?.items.first?.submenu {
+      let quit = own.items
+      own.removeAllItems()
+      own.addItem(Item("About Kothabol") { [weak self] in self?.showAbout() })
+      own.addItem(.separator())
+      addWindows(to: own)
+      own.addItem(.separator())
+      quit.forEach(own.addItem)
+    }
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     item.autosaveName = "Kothabol"
     let menu = NSMenu()
@@ -80,6 +90,20 @@ import SwiftUI
     home.downloads.refresh()
     windows.close("Settings")
     windows.show("Settings", SettingsView(home: home, tab: tab))
+  }
+
+  private func showHistory() { windows.show("History", resizable: true, HistoryView(history: home.history)) }
+
+  private func addWindows(to menu: NSMenu) {
+    menu.addItem(Item("History…", key: "y") { [weak self] in self?.showHistory() })
+    menu.addItem(Item("Settings…", key: ",") { [weak self] in self?.openSettings() })
+  }
+
+  /// The menu of the Dock icon, which is there while a window is open. macOS adds the rest.
+  func applicationDockMenu(_: NSApplication) -> NSMenu? {
+    let menu = NSMenu()
+    addWindows(to: menu)
+    return menu
   }
 
   private func showAbout() {
@@ -127,11 +151,7 @@ import SwiftUI
     }
     menu.addItem(.separator())
     if needsSetup { menu.addItem(Item("Finish Setup…") { [weak self] in self?.openSetup() }) }
-    menu.addItem(Item("History…") { [weak self] in
-      guard let self else { return }
-      windows.show("History", resizable: true, HistoryView(history: home.history))
-    })
-    menu.addItem(Item("Settings…", key: ",") { [weak self] in self?.openSettings() })
+    addWindows(to: menu)
     menu.addItem(.separator())
     menu.addItem(Item("About Kothabol") { [weak self] in self?.showAbout() })
     menu.addItem(NSMenuItem(title: "Quit Kothabol", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))

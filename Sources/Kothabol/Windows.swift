@@ -61,7 +61,7 @@ import SwiftUI
       let new = Home(settings: home.settings, downloads: Downloads(ModelStore(manifest: home.downloads.store.manifest, folder: folder.appending(path: "none"))), history: nil)
       (new.microphone, new.accessibility, new.isFixed) = (.unknown, false, true)
       write(SetupView(home: new), "setup-new", to: folder)
-      write(GeneralSettings(home: home).frame(width: 500, height: 400), "general", to: folder)
+      write(GeneralSettings(home: home).frame(width: 500, height: 430), "general", to: folder)
       write(TextSettings(settings: home.settings).frame(width: 500, height: 400), "text", to: folder)
       write(LanguageSettings(home: home).frame(width: 500, height: 400), "languages", to: folder)
       write(PrivacySettings(home: home).frame(width: 500, height: 400), "privacy", to: folder, dark: true)
