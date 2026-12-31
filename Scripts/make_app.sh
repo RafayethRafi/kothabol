@@ -6,6 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 kind="${1:-release}"
+mkdir -p .build
 Scripts/build_engine.sh >/dev/null 2>.build/engine.log || { cat .build/engine.log >&2; exit 1; }
 source Scripts/toolchain.sh
 swift build -c "$kind" --product Kothabol ${swift_flags[@]+"${swift_flags[@]}"}
