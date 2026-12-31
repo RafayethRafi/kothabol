@@ -63,6 +63,30 @@ import Testing
     #expect(read == ["one", "two"] && isRestored)
   }
 
+  @Test func manySentencesInARow() async {
+    fill()
+    var read: [String?] = []
+    let inserter = Inserter(clipboard: clipboard) { [clipboard] in read.append(clipboard.string(forType: .string)) }
+    for number in 0..<6 {
+      #expect(await inserter.insert("\(number)", whileHolding: true, direct: { false }) == .pasted)
+      // sometimes before the clipboard is given back, sometimes after
+      try? await Task.sleep(for: .milliseconds(number * 180))
+    }
+    await inserter.settled()
+    #expect(read == ["0", "1", "2", "3", "4", "5"] && isRestored)
+  }
+
+  @Test func whatIsCopiedBetweenTwoSentencesStays() async {
+    fill()
+    let inserter = Inserter(clipboard: clipboard) { [clipboard] in _ = clipboard.string(forType: .string) }
+    _ = await inserter.insert("one", direct: { false })
+    clipboard.clearContents()
+    clipboard.setString("new", forType: .string)
+    _ = await inserter.insert("two", direct: { false })
+    await inserter.settled()
+    #expect(clipboard.string(forType: .string) == "new")
+  }
+
   @Test func anEmptyClipboardIsEmptyAgain() async {
     clipboard.clearContents()
     let inserter = Inserter(clipboard: clipboard) { [clipboard] in _ = clipboard.string(forType: .string) }

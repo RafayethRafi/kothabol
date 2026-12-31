@@ -16,6 +16,8 @@ import SwiftUI
     /// A text that could not be put in, still to be had.
     var text: String?
     var button: Button?
+    /// The text may be there after all.
+    var isUncertain = false
 
     enum Button: Equatable { case accessibility, microphone, models, insertHere, restart }
   }

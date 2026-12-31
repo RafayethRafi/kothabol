@@ -209,7 +209,11 @@ struct GeneralSettings: View {
           Text("Automatic").tag(String?.none)
           ForEach(devices) { Text($0.name).tag(String?.some($0.id)) }
         }
-        Toggle("Show the words while I speak", isOn: $settings.showsWords)
+        Toggle(isOn: $settings.writesWhileSpeaking) {
+          Text("Write while I speak")
+          Text("Each sentence appears after a short pause. Undo then removes one sentence at a time.")
+        }
+        Toggle("Show the words in the indicator", isOn: $settings.showsWords)
         Toggle("Start at login", isOn: $startsAtLogin).onChange(of: startsAtLogin) {
           do { if startsAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { startsAtLogin = SMAppService.mainApp.status == .enabled }
         }

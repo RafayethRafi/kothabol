@@ -61,6 +61,21 @@ private let words = "And so my fellow Americans. Ask not what your country can d
     #expect(try await recognizer.finish().text == words)
   }
 
+  @Test func givesSentencesOutWhileSpeaking() async throws {
+    let (samples, rate) = try WaveFile.read(kennedy), ring = SampleRing(capacity: 1 << 21), model = try #require(Self.english), given = Given()
+    let recognizer = DictationRecognizer(ring: ring, language: "en", pieces: { text, _ in given.add(text) }) { _ in model }
+    recognizer.start(rate: rate)
+    ring.write(samples + [Float](repeating: 0.0001, count: Int(rate * 1.5)))
+    for _ in 0..<100 where given.all.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+    // before the key is let go
+    #expect(!given.all.isEmpty)
+    ring.write(samples)
+    let result = try await recognizer.finish()
+    #expect(result.complete == nil)
+    let whole = (given.all + [result.text]).filter { !$0.isEmpty }.joined(separator: " ")
+    #expect(whole == words + " " + words)
+  }
+
   @Test func liveAndRecordingAgree() throws {
     let model = try #require(Self.english), (samples, _) = try WaveFile.read(kennedy)
     let live = try LiveRecognition(model, language: "en"), recording = try RecordingRecognition(model, language: "en")
@@ -116,4 +131,11 @@ func footprint() -> Double {
     pointer.withMemoryRebound(to: integer_t.self, capacity: size) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
   }
   return Double(info.phys_footprint) / 1_048_576
+}
+
+private final class Given: @unchecked Sendable {
+  private let lock = NSLock()
+  private var texts: [String] = []
+  func add(_ text: String) { lock.withLock { texts.append(text) } }
+  var all: [String] { lock.withLock { texts } }
 }

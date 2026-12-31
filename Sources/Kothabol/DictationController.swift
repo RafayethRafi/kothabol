@@ -25,6 +25,8 @@ import os
   // the audio system can take its time, and must not be asked from two threads
   private let audio = DispatchQueue(label: "kothabol.audio", qos: .userInteractive)
   private var recognizer: DictationRecognizer?
+  /// Only when each sentence is written while speaking.
+  private var writing: Writing?
   private var field: Task<TextField?, Never>?
   private var meter: Timer?
   private var pressedAt = 0.0
@@ -142,13 +144,25 @@ import os
     if settings.showsWords {
       preview = { [weak self] words in Task { @MainActor in self?.show(words) } }
     }
-    let recognizer = DictationRecognizer(ring: source.ring, language: language, context: settings.dictionary, preview: preview) { try keeper.model(for: $0) }
+    let writing = settings.writesWhileSpeaking ? Writing() : nil
+    self.writing = writing
+    var pieces: (@Sendable (String, String) -> Void)?
+    if let input = writing?.input { pieces = { text, language in input.yield((text, language)) } }
+    let recognizer = DictationRecognizer(ring: source.ring, language: language, context: settings.dictionary, preview: preview, pieces: pieces) { try keeper.model(for: $0) }
     self.recognizer = recognizer
     let before = source.ring.written
     audio.async {
       do { recognizer.start(rate: try source.start(chosen)) } catch { Task { @MainActor in self.send(.audioFailed) } }
     }
     watch(from: before)
+    if let writing {
+      writing.task = Task { [field] in
+        for await (text, language) in writing.pieces {
+          add(text, language, to: writing)
+          await write(writing, into: await field?.value)
+        }
+      }
+    }
 
     // no use in speaking into a password field
     Task { [weak self] in
@@ -203,6 +217,18 @@ import os
       source.stop()
       recognizer?.cancel()
     }
+    if let writing {
+      // what stands in the field stays, and belongs into the history
+      self.writing = nil
+      writing.isOver = true
+      writing.input.finish()
+      Task { [field, language] in
+        await writing.task?.value
+        guard writing.hasWritten else { return }
+        lastText = writing.assembly.whole
+        remember(lastText, language, await field?.value)
+      }
+    }
     pill.hide()
     lookChanged(.idle)
   }
@@ -218,6 +244,9 @@ import os
     }
     guard let recognizer else { return pill.hide() }
     self.recognizer = nil
+    let writing = writing
+    self.writing = nil
+    defer { writing?.input.finish() }
     let source = source
     await withCheckedContinuation { done in
       // people let go of the key while the last sound still rings
@@ -233,18 +262,87 @@ import os
     }
     let recognized = Self.now
     if result.silent, result.seconds > 1 { return problem(.init(title: "The microphone gives only silence. Is it muted?", button: .microphone)) }
+    if let writing {
+      writing.input.finish()
+      await writing.task?.value
+      return await finish(writing, result, released)
+    }
     let script = Script(language: language), text = polish(result.text, script)
     guard !text.isEmpty else { return pill.hide() }
     let field = await field?.value
     // before anything can go wrong with putting it in
     lastText = text
-    if settings.keepsHistory { _ = try? history?.add(text, language: language, app: field?.app ?? "") }
+    remember(text, language, field)
     let arrived = await put(text, into: field, script)
     Self.log.info("\(Int(result.seconds)) s of speech: recognized after \(Int((recognized - released) * 1000)) ms, \(arrived ? "inserted" : "NOT inserted", privacy: .public) after \(Int((Self.now - released) * 1000)) ms")
   }
 
+  private func remember(_ text: String, _ language: String, _ field: TextField?) {
+    if settings.keepsHistory { _ = try? history?.add(text, language: language, app: field?.app ?? "") }
+  }
+
+  // MARK: writing while speaking
+
+  /// One dictation that is written sentence by sentence.
+  @MainActor private final class Writing {
+    let pieces: AsyncStream<(String, String)>, input: AsyncStream<(String, String)>.Continuation
+    var assembly = Assembly()
+    var task: Task<Void, Never>?
+    var problem: PillModel.Problem?
+    var doubt: PillModel.Problem?
+    var hasWritten = false
+    var isOver = false
+    var script = Script(language: "en")
+
+    init() { (pieces, input) = AsyncStream.makeStream() }
+  }
+
+  private func add(_ text: String, _ language: String, to writing: Writing) {
+    writing.script = Script(language: language)
+    writing.assembly.add(text, script: writing.script) { change($0, language) }
+  }
+
+  /// Writes what is waiting. If that fails, for example because another window is in front, it waits for the next time.
+  private func write(_ writing: Writing, into field: TextField?, atEnd: Bool = false) async {
+    guard !writing.isOver, !writing.assembly.waiting.isEmpty else { return }
+    writing.problem = await insert(writing.assembly.waiting, into: field, whileHolding: !atEnd) { writing.assembly.next(in: $0, script: writing.script) }
+    // pasted, but perhaps not arrived: a second time could write it twice
+    if writing.problem?.isUncertain == true { (writing.doubt, writing.problem) = (writing.problem, nil) }
+    if writing.problem == nil {
+      writing.assembly.written()
+      writing.hasWritten = true
+    }
+  }
+
+  private func finish(_ writing: Writing, _ result: DictationRecognizer.Result, _ released: Double) async {
+    let field = await field?.value
+    add(result.text, language, to: writing)
+    writing.assembly.end(script: writing.script)
+    let whole = writing.assembly.whole
+    guard !whole.isEmpty else { return pill.hide() }
+    // the more complete one is the better one to keep
+    let complete = result.complete.map { polish($0, writing.script) }
+    remember(complete ?? whole, language, field)
+    lastText = writing.assembly.waiting
+    await write(writing, into: field, atEnd: true)
+    Self.log.info("\(Int(result.seconds)) s of speech written while speaking: \(writing.problem == nil ? "all inserted" : "NOT all inserted", privacy: .public), the last after \(Int((Self.now - released) * 1000)) ms")
+    if let problem = writing.problem { return self.problem(problem) }
+    lastText = complete ?? whole
+    if let complete { return problem(.init(title: "Some words may be missing. This is the whole text.", text: complete)) }
+    if var doubt = writing.doubt {
+      doubt.text = whole
+      return problem(doubt)
+    }
+    pill.hide()
+  }
+
   private func polish(_ recognized: String, _ script: Script) -> String {
-    var text = Cleanup.finished(recognized, script: script)
+    change(Cleanup.finished(recognized, script: script), language)
+  }
+
+  /// What the user wants changed.
+  private func change(_ text: String, _ language: String) -> String {
+    var text = text
     if settings.removesFillers { text = Cleanup.withoutFillers(text, language: language) }
     if settings.hearsCommands { text = Cleanup.withSpokenCommands(text, language: language) }
     return Cleanup.replacing(settings.replacements, in: text)
@@ -252,10 +350,17 @@ import os
 
   /// `field`: where the dictation began. True only if the text went in, as far as the app tells.
   @discardableResult private func put(_ text: String, into field: TextField?, _ script: Script) async -> Bool {
-    func fail(_ title: String, _ button: PillModel.Problem.Button? = nil) -> Bool {
-      problem(.init(title: title, text: text, button: button))
+    if let problem = await insert(text, into: field, fitted: { Joiner.fit(text, into: $0, script: script) }) {
+      self.problem(problem)
       return false
     }
+    pill.hide()
+    return true
+  }
+
+  /// `text`: what is offered to copy if it fails. nil: it went in, as far as the app tells.
+  private func insert(_ text: String, into field: TextField?, whileHolding: Bool = false, fitted: (Surroundings) -> String) async -> PillModel.Problem? {
+    func fail(_ title: String, _ button: PillModel.Problem.Button? = nil) -> PillModel.Problem { .init(title: title, text: text, button: button) }
     guard let field else { return fail("There is no app to write into.") }
     let front = Self.frontApp
     let (now, place, deaf, cursor) = await Task.detached(priority: .userInitiated) { () -> (TextField?, Surroundings, Bool, CFRange?) in
@@ -269,8 +374,8 @@ import os
     guard !deaf else { return fail("There is no text field here.", .insertHere) }
     // asking took a moment, in which the user may have gone elsewhere
     guard Self.frontApp?.process == now.process else { return fail("The cursor has moved, so nothing was written.", .insertHere) }
-    let fitted = Joiner.fit(text, into: place, script: script)
-    guard await inserter.insert(fitted, direct: { now.insertDirectly(fitted) }) != .refused else {
+    let fitted = fitted(place)
+    guard await inserter.insert(fitted, whileHolding: whileHolding, direct: { now.insertDirectly(fitted) }) != .refused else {
       // macOS can withhold the paste without telling: look for its reasons before blaming the other app
       if ownFile.hasChanged { return fail(outdated, .restart) }
       if !Permissions.accessibility { return fail(Self.explain(.notAllowed, now), .accessibility) }
@@ -284,9 +389,7 @@ import os
       }
       return false
     }.value
-    guard moved else { return fail("The text may not have arrived in \(now.app).") }
-    pill.hide()
-    return true
+    return moved ? nil : .init(title: "The text may not have arrived in \(now.app).", text: text, isUncertain: true)
   }
 
   private static func explain(_ obstacle: TextField.Obstacle, _ field: TextField) -> String {

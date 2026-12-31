@@ -119,7 +119,9 @@ public enum Shortcut: Codable, Hashable, Sendable {
       let others = event.modifierFlags.intersection([.command, .option, .control, .shift]).subtracting(Self.family(key))
       guard others.isEmpty else { continue }
       down = name
-      keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.otherKey() }
+      keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] event in
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) != Inserter.ownMark { self?.otherKey() }
+      }
       pressed(name)
     }
   }

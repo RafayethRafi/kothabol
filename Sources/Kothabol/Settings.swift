@@ -13,6 +13,8 @@ import Observation
   /// nil: automatic.
   var microphone: String? { didSet { defaults.set(microphone, forKey: "microphone") } }
   var showsWords: Bool { didSet { defaults.set(showsWords, forKey: "showsWords") } }
+  /// Each sentence while speaking, not all at the end.
+  var writesWhileSpeaking: Bool { didSet { defaults.set(writesWhileSpeaking, forKey: "writesWhileSpeaking") } }
   var removesFillers: Bool { didSet { defaults.set(removesFillers, forKey: "removesFillers") } }
   var hearsCommands: Bool { didSet { defaults.set(hearsCommands, forKey: "hearsCommands") } }
   /// Names and rare words, one in a line.
@@ -35,6 +37,7 @@ import Observation
     languages = defaults.stringArray(forKey: "languages") ?? ["en", "bn"]
     microphone = defaults.string(forKey: "microphone")
     showsWords = defaults.bool(forKey: "showsWords")
+    writesWhileSpeaking = defaults.bool(forKey: "writesWhileSpeaking")
     removesFillers = defaults.bool(forKey: "removesFillers")
     hearsCommands = defaults.bool(forKey: "hearsCommands")
     dictionary = defaults.string(forKey: "dictionary") ?? ""

@@ -39,8 +39,9 @@ public struct Surroundings: Equatable, Sendable {
 public enum Joiner {
   /// The dictated text so that it fits between what is there: spaces, first letter and last full stop.
   public static func fit(_ text: String, into place: Surroundings, script: Script) -> String {
-    var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty, let before = place.before else { return text }
+    // line breaks were asked for, by a spoken command
+    var text = text.trimmingCharacters(in: .whitespaces)
+    guard !text.isEmpty, text.first?.isNewline == false, let before = place.before else { return text }
 
     let next = place.after?.first
     let goesOn = next.map { $0.isLetter || $0.isNumber } ?? false || startsLowercase(place.after)
@@ -108,10 +109,17 @@ public enum Cleanup {
   /// At the end of a recognition the engine writes "..." when it thinks the speaker was cut off. Whoever lets go of the
   /// key has finished.
   public static func finished(_ text: String, script: Script) -> String {
+    let text = withOneFullStop(text, script: script)
     for dots in ["...", "…"] where text.hasSuffix(dots) {
       return text.dropLast(dots.count) + script.fullStop
     }
     return text
+  }
+
+  /// The engine sometimes puts a second, Latin full stop behind the one of the language: "।."
+  static func withOneFullStop(_ text: String, script: Script) -> String {
+    guard !script.fullStop.isEmpty, script.fullStop != "." else { return text }
+    return text.replacing(pattern: "([\(script.fullStop)?!])\\s*\\.+", with: "$1")
   }
 
   /// Removes sounds that are no words: "um", "uh". Not "like" or "you know", which can be meant.
