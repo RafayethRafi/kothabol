@@ -33,6 +33,8 @@ import Testing
     var text = Assembly()
     text.add("One.", script: english)
     text.add("Two.", script: english)
+    // asks only to try again
+    text.add("", script: english)
     #expect(text.next(in: Surroundings(before: nil), script: english) == "One. Two.")
     text.written()
     text.add("Three.", script: english)

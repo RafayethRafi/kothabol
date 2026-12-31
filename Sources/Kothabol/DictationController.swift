@@ -46,6 +46,9 @@ import os
     pill.copy = { [weak self] in self?.copyLast() }
     pill.press = { [weak self] in self?.pressed($0) }
     applyShortcuts()
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+      Task { @MainActor in await self?.writeWhatWaits() }
+    }
     audio.async { if let microphone = source as? Microphone { _ = try? microphone.prepare(Microphone.pick(nil)) } }
   }
 
@@ -312,6 +315,16 @@ import os
       writing.assembly.written()
       writing.hasWritten = true
     }
+  }
+
+  /// Somebody came back to the field: what could not be written elsewhere does not have to wait for the next sentence.
+  private func writeWhatWaits() async {
+    guard let writing, !writing.assembly.waiting.isEmpty else { return }
+    // the app needs a moment to give its field the focus
+    try? await Task.sleep(for: .milliseconds(250))
+    guard self.writing === writing, await field?.value?.process == Self.frontApp?.process else { return }
+    // through the same queue as the sentences, so that nothing is written twice or in the wrong order
+    writing.input.yield(("", language))
   }
 
   private func finish(_ writing: Writing, _ result: DictationRecognizer.Result, _ released: Double) async {
