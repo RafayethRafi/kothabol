@@ -11,7 +11,8 @@ Hold **right ⌘**, say something, let go. Your words appear where the cursor is
 - **Private.** Speech is recognized on your Mac. There is no account, no tracking and no server.
 - **Small.** The app is about 2 MB, and each language about 35 MB.
 - **Out of the way.** A menu bar icon, and a tiny indicator only while you speak.
-- **Careful with your things.** The clipboard is put back as it was, one Undo removes a dictation, and nothing is ever written into password fields.
+- **All at once, or as you speak.** The text appears when you let go or, if you switch on *Write while I speak*, sentence by sentence.
+- **Careful with your things.** The clipboard is put back as it was, one Undo removes a dictation (or one sentence, if you write while you speak), and nothing is ever written into password fields.
 
 ## Install
 
