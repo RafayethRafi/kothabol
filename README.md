@@ -18,7 +18,7 @@ Hold **right ⌘**, say something, let go. Your words appear where the cursor is
 You need a Mac with Apple silicon and macOS 14.4 or later.
 
 1. Download `Kothabol-….dmg` from the [latest release](https://github.com/RafayethRafi/kothabol/releases/latest), open it and drag Kothabol to Applications.
-2. Open Kothabol. macOS refuses, because the app is not registered with Apple, which costs money every year.
+2. Open Kothabol. macOS warns that it could not verify the app, because it is not registered with Apple, which costs money every year. **Click Done, not Move to Trash.**
 3. Open **System Settings > Privacy & Security**, scroll down to Security, and click **Open Anyway**.
 4. Kothabol shows what it needs: the microphone, the permission to write in other apps, and one download for each language.
 
@@ -38,6 +38,10 @@ Or with [Homebrew](https://brew.sh): `brew install --cask rafayethrafi/tap/kotha
 Shortcuts, microphone, names and rare words, replacements ("my address" becomes your address), spoken commands and the removal of "um" are in the settings.
 
 For Bangla with some English words in it, use Bangla.
+
+### If Kothabol is gone from Applications
+
+*Move to Trash* in the warning of macOS removes it. Install it again and click *Done* the next time.
 
 ### If the text does not appear
 
