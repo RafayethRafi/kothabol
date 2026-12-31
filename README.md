@@ -9,7 +9,7 @@ Hold **right ⌘**, say something, let go. Your words appear where the cursor is
 <p align="center"><img src="docs/pill-en.png" width="96" alt="The indicator while listening to English"> <img src="docs/pill-bn.png" width="96" alt="The indicator while listening to Bangla"></p>
 
 - **Private.** Speech is recognized on your Mac. There is no account, no tracking and no server.
-- **Small.** The app has under 2 MB, and a language about 35 MB.
+- **Small.** The app is about 2 MB, and each language about 35 MB.
 - **Out of the way.** A menu bar icon, and a tiny indicator only while you speak.
 - **Careful with your things.** The clipboard is put back as it was, one Undo removes a dictation, and nothing is ever written into password fields.
 
