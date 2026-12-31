@@ -74,6 +74,18 @@ import SwiftUI
     windows.show("Settings", SettingsView(home: home, tab: tab))
   }
 
+  private func showAbout() {
+    let credits = NSMutableAttributedString(string: "Speech recognition by TinyASR and its authors, finding speech by Silero VAD. The models learned mainly from YODAS v3 by ESPnet.\n")
+    let style = NSMutableParagraphStyle()
+    style.alignment = .center
+    for (name, address) in [("TinyASR", "https://github.com/dkaraush/tinyasr"), ("Silero VAD", "https://github.com/snakers4/silero-vad"), ("YODAS v3", "https://huggingface.co/datasets/espnet/yodas3")] {
+      credits.addAttribute(.link, value: address, range: (credits.string as NSString).range(of: name))
+    }
+    credits.addAttributes([.font: NSFont.systemFont(ofSize: 11), .paragraphStyle: style, .foregroundColor: NSColor.secondaryLabelColor], range: NSRange(location: 0, length: credits.length))
+    NSApp.activate(ignoringOtherApps: true)
+    NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+  }
+
   /// A second start from the Finder, when the icon cannot be found in the menu bar.
   func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
     if !visible { if settings.isSetUp { openSettings() } else { openSetup() } }
@@ -113,6 +125,7 @@ import SwiftUI
     })
     menu.addItem(Item("Settings…", key: ",") { [weak self] in self?.openSettings() })
     menu.addItem(.separator())
+    menu.addItem(Item("About Kothabol") { [weak self] in self?.showAbout() })
     menu.addItem(NSMenuItem(title: "Quit Kothabol", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
   }
 

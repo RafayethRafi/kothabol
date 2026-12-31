@@ -6,6 +6,7 @@
 	<key>CFBundleDisplayName</key><string>Kothabol</string>
 	<key>CFBundleExecutable</key><string>Kothabol</string>
 	<key>CFBundleIdentifier</key><string>io.github.rafayethrafi.kothabol</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>Kothabol</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
@@ -15,7 +16,7 @@
 	<key>LSMinimumSystemVersion</key><string>14.4</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>Free and open source, Apache License 2.0</string>
 	<key>NSMicrophoneUsageDescription</key><string>Kothabol turns what you say into text. The sound stays on this Mac.</string>
-	<key>NSAudioCaptureUsageDescription</key><string>Kothabol shows captions for what this Mac plays. The sound stays on this Mac.</string>
 </dict>
 </plist>
