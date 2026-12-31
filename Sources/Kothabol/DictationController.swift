@@ -332,7 +332,6 @@ import os
     switch button {
     case .accessibility:
       Permissions.askForAccessibility()
-      Permissions.openSettings(.accessibility)
       pill.hide()
     case .microphone:
       Permissions.openSettings(.microphone)

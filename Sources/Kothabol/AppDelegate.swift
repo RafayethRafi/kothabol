@@ -44,7 +44,12 @@ import SwiftUI
       settings.language = code
     }
     home.applyShortcuts = { [weak self] in self?.controller.applyShortcuts() ?? true }
-    home.accessibilityChanged = { [weak self] in self?.controller.shortcuts.watchModifiers() }
+    home.accessibilityChanged = { [weak self] in
+      guard let self else { return }
+      controller.shortcuts.watchModifiers()
+      // back from the system's settings, without looking for the window
+      if home.accessibility { windows.raise("Welcome to Kothabol") }
+    }
     home.finishSetup = { [weak self] in
       self?.settings.isSetUp = true
       self?.windows.close("Welcome to Kothabol")
@@ -63,8 +68,11 @@ import SwiftUI
     item.menu = menu
     status = item
     show(.idle)
-    if !settings.isSetUp { openSetup() }
+    // also later: after an update or a change in the settings a permission can be missing, and then nothing works
+    if needsSetup { openSetup() }
   }
+
+  private var needsSetup: Bool { !settings.isSetUp || !Permissions.accessibility || Permissions.microphone != .allowed }
 
   private func openSetup() { windows.show("Welcome to Kothabol", SetupView(home: home)) }
 
@@ -88,7 +96,7 @@ import SwiftUI
 
   /// A second start from the Finder, when the icon cannot be found in the menu bar.
   func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
-    if !visible { if settings.isSetUp { openSettings() } else { openSetup() } }
+    if !visible { if needsSetup { openSetup() } else { openSettings() } }
     return true
   }
 
@@ -118,7 +126,7 @@ import SwiftUI
       menu.addItem(item)
     }
     menu.addItem(.separator())
-    if !settings.isSetUp || !Permissions.accessibility || Permissions.microphone != .allowed { menu.addItem(Item("Finish Setup…") { [weak self] in self?.openSetup() }) }
+    if needsSetup { menu.addItem(Item("Finish Setup…") { [weak self] in self?.openSetup() }) }
     menu.addItem(Item("History…") { [weak self] in
       guard let self else { return }
       windows.show("History", resizable: true, HistoryView(history: home.history))

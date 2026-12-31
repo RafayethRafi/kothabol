@@ -20,7 +20,7 @@ You need a Mac with Apple silicon and macOS 14.4 or later.
 1. Download `Kothabol-….dmg` from the [latest release](https://github.com/RafayethRafi/kothabol/releases/latest), open it and drag Kothabol to Applications.
 2. Open Kothabol. macOS warns that it could not verify the app, because it is not registered with Apple, which costs money every year. **Click Done, not Move to Trash.**
 3. Open **System Settings > Privacy & Security**, scroll down to Security, and click **Open Anyway**.
-4. Kothabol shows what it needs: the microphone, the permission to write in other apps, and one download for each language.
+4. Kothabol opens and leads you through the rest: it asks for the microphone and for the permission to write in other apps (*Accessibility*, one switch in the settings), and downloads a language.
 
 Or with [Homebrew](https://brew.sh): `brew install --cask rafayethrafi/tap/kothabol`. Step 3 is needed there too.
 

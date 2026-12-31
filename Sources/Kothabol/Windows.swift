@@ -23,6 +23,13 @@ import SwiftUI
     open[name]?.makeKeyAndOrderFront(nil)
   }
 
+  /// To the front, if it is open.
+  func raise(_ name: String) {
+    guard let window = open[name] else { return }
+    NSApp.activate(ignoringOtherApps: true)
+    window.makeKeyAndOrderFront(nil)
+  }
+
   func close(_ name: String) { open[name]?.close() }
 
   func windowWillClose(_ notification: Notification) {
@@ -51,6 +58,9 @@ import SwiftUI
     static func all(_ home: Home, to folder: URL) {
       write(SetupView(home: home), "setup", to: folder)
       write(SetupView(home: home), "setup-dark", to: folder, dark: true)
+      let new = Home(settings: home.settings, downloads: Downloads(ModelStore(manifest: home.downloads.store.manifest, folder: folder.appending(path: "none"))), history: nil)
+      (new.microphone, new.accessibility, new.isFixed) = (.unknown, false, true)
+      write(SetupView(home: new), "setup-new", to: folder)
       write(GeneralSettings(home: home).frame(width: 500, height: 400), "general", to: folder)
       write(TextSettings(settings: home.settings).frame(width: 500, height: 400), "text", to: folder)
       write(LanguageSettings(home: home).frame(width: 500, height: 400), "languages", to: folder)

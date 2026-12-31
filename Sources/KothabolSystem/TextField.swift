@@ -58,7 +58,7 @@ public struct TextField: @unchecked Sendable {
 
   /// Some text on both sides of the cursor. It is used for spaces and capitals at once, and kept nowhere.
   public func surroundings() -> Surroundings {
-    guard let element, let range = selection() else { return Surroundings(before: nil) }
+    guard !isTerminal, let element, let range = selection() else { return Surroundings(before: nil) }
     let start = max(0, range.location - 200)
     guard let before = text(CFRange(location: start, length: range.location - start)) else { return Surroundings(before: nil) }
     let end = range.location + range.length
@@ -77,9 +77,16 @@ public struct TextField: @unchecked Sendable {
     return deaf.contains(role)
   }
 
-  /// Whether the cursor has moved since `before`; nil if the app does not tell where it is.
+  /// The names that a web page gives the field; nil if it is no part of a web page.
+  private var webNames: [String]? { element?["AXDOMClassList"] }
+
+  /// The terminal of editors such as VS Code shows others only a hidden field, which knows nothing of the real text.
+  private var isTerminal: Bool { webNames?.contains("xterm-helper-textarea") == true }
+
+  /// Whether the cursor has moved since `before`; nil if the app does not tell, or cannot be relied on: fields in web
+  /// pages often report an old place.
   public func hasMoved(since before: CFRange?) -> Bool? {
-    guard let before, let now = selection() else { return nil }
+    guard webNames == nil, let before, let now = selection() else { return nil }
     return now.location != before.location || now.length != before.length
   }
 

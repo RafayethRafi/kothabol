@@ -18,7 +18,15 @@ import SwiftUI
 
   init(settings: Settings, downloads: Downloads, history: History?) { (self.settings, self.downloads, self.history) = (settings, downloads, history) }
 
+  #if DEBUG
+    /// For pictures of a state that this Mac is not in.
+    @ObservationIgnored var isFixed = false
+  #endif
+
   func refresh() {
+    #if DEBUG
+      if isFixed { return }
+    #endif
     microphone = Permissions.microphone
     let now = Permissions.accessibility
     if now != accessibility {
@@ -54,10 +62,9 @@ struct SetupView: View {
           }
         }
         Divider()
-        row("Accessibility", "To write where your cursor is, and to notice \(home.settings.shortcut.name).", done: home.accessibility) {
+        row("Accessibility", "To write at your cursor and to notice \(home.settings.shortcut.name). Switch Kothabol on in the settings that macOS opens.", done: home.accessibility) {
           Button("Allow…") {
             Permissions.askForAccessibility()
-            Permissions.openSettings(.accessibility)
           }
         }
         ForEach(["en", "bn"], id: \.self) { code in
