@@ -13,7 +13,7 @@ import SwiftUI
       window.styleMask = resizable ? [.titled, .closable, .miniaturizable, .resizable] : [.titled, .closable]
       window.isReleasedWhenClosed = false
       window.delegate = self
-      if resizable { window.setContentSize(NSSize(width: 460, height: 520)) }
+      if resizable { window.setContentSize(NSSize(width: 540, height: 520)) }
       window.center()
       if resizable { window.setFrameAutosaveName(name) }
       open[name] = window
@@ -69,6 +69,9 @@ import SwiftUI
       _ = try? history?.add("Please send the report before Friday, and copy me in.", language: "en", app: "Mail", date: .now.addingTimeInterval(-90))
       _ = try? history?.add("আমি আগামীকাল সকালে ঢাকায় যাব, তারপর কথা হবে।", language: "bn", app: "Notes", date: .now.addingTimeInterval(-4000))
       write(HistoryView(history: history).frame(width: 460, height: 320), "history", to: folder)
+      let full = Home(settings: home.settings, downloads: home.downloads, history: history)
+      write(MainView(home: full).frame(width: 540, height: 480), "main", to: folder)
+      write(MainView(home: full, tab: .dictation).frame(width: 540, height: 480), "main-dictation", to: folder, dark: true)
       write(HistoryView(history: nil).frame(width: 460, height: 320), "history-empty", to: folder)
       let states: [(String, PillModel.State, String, String)] = [
         ("listening", .listening, "en", ""), ("listening-bn", .listening, "bn", ""), ("words", .listening, "en", "and so my fellow Americans ask not what your country"), ("working", .working, "bn", ""),

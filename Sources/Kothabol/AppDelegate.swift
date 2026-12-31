@@ -35,7 +35,7 @@ import SwiftUI
     #endif
     controller = DictationController(settings: settings, store: store, history: history, source: source())
     controller.lookChanged = { [weak self] in self?.show($0) }
-    controller.openModels = { [weak self] in self?.openSettings(.languages) }
+    controller.openModels = { [weak self] in self?.openMain(.languages) }
     downloads.arrived = { [weak self] code in
       // the first language that is there is the one to use
       guard let self else { return }
@@ -50,7 +50,6 @@ import SwiftUI
       // back from the system's settings, without looking for the window
       if home.accessibility { windows.raise("Welcome to Kothabol") }
     }
-    home.showHistory = { [weak self] in self?.showHistory() }
     home.finishSetup = { [weak self] in
       self?.settings.isSetUp = true
       self?.windows.close("Welcome to Kothabol")
@@ -86,18 +85,13 @@ import SwiftUI
 
   private func openSetup() { windows.show("Welcome to Kothabol", SetupView(home: home)) }
 
-  private func openSettings(_ tab: SettingsView.Tab = .general) {
+  private func openMain(_ tab: MainView.Tab = .history) {
     home.downloads.refresh()
-    windows.close("Settings")
-    windows.show("Settings", SettingsView(home: home, tab: tab))
+    windows.close("Kothabol")
+    windows.show("Kothabol", resizable: true, MainView(home: home, tab: tab))
   }
 
-  private func showHistory() { windows.show("History", resizable: true, HistoryView(history: home.history)) }
-
-  private func addWindows(to menu: NSMenu) {
-    menu.addItem(Item("History…", key: "y") { [weak self] in self?.showHistory() })
-    menu.addItem(Item("Settings…", key: ",") { [weak self] in self?.openSettings() })
-  }
+  private func addWindows(to menu: NSMenu) { menu.addItem(Item("Open Kothabol…", key: ",") { [weak self] in self?.openMain() }) }
 
   /// The menu of the Dock icon, which is there while a window is open. macOS adds the rest.
   func applicationDockMenu(_: NSApplication) -> NSMenu? {
@@ -120,7 +114,7 @@ import SwiftUI
 
   /// A second start from the Finder, when the icon cannot be found in the menu bar.
   func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows visible: Bool) -> Bool {
-    if !visible { if needsSetup { openSetup() } else { openSettings() } }
+    if !visible { if needsSetup { openSetup() } else { openMain() } }
     return true
   }
 

@@ -15,7 +15,6 @@ import SwiftUI
   /// Applies the shortcuts; false if the system refuses one.
   @ObservationIgnored var applyShortcuts: () -> Bool = { true }
   @ObservationIgnored var finishSetup: () -> Void = {}
-  @ObservationIgnored var showHistory: () -> Void = {}
 
   init(settings: Settings, downloads: Downloads, history: History?) { (self.settings, self.downloads, self.history) = (settings, downloads, history) }
 
@@ -165,19 +164,22 @@ private struct Note: View {
   }
 }
 
-struct SettingsView: View {
-  enum Tab: Hashable { case general, text, languages, privacy }
+/// The one window of the app: what was dictated comes first, what can be changed is beside it.
+struct MainView: View {
+  enum Tab: Hashable { case history, dictation, text, languages, privacy }
   var home: Home
-  @State var tab = Tab.general
+  @State var tab = Tab.history
 
   var body: some View {
     TabView(selection: $tab) {
-      GeneralSettings(home: home).tabItem { Label("General", systemImage: "gearshape") }.tag(Tab.general)
+      HistoryView(history: home.history, isKept: home.settings.keepsHistory).tabItem { Label("History", systemImage: "text.quote") }.tag(Tab.history)
+      GeneralSettings(home: home).tabItem { Label("Dictation", systemImage: "mic") }.tag(Tab.dictation)
       TextSettings(settings: home.settings).tabItem { Label("Text", systemImage: "text.cursor") }.tag(Tab.text)
       LanguageSettings(home: home).tabItem { Label("Languages", systemImage: "globe") }.tag(Tab.languages)
       PrivacySettings(home: home).tabItem { Label("Privacy", systemImage: "hand.raised") }.tag(Tab.privacy)
     }
-    .frame(width: 500, height: 430)
+    .padding(Theme.medium)
+    .frame(minWidth: 520, minHeight: 460)
   }
 }
 
@@ -196,7 +198,6 @@ struct GeneralSettings: View {
       } footer: {
         Note(warning.isEmpty ? "Hold it while you speak, or tap it to start and again to stop. Escape cancels." : warning, isWarning: !warning.isEmpty)
       }
-      Section { LabeledContent("What I dictated") { Button("Show History", action: home.showHistory) } }
       Section {
         Picker("Microphone", selection: $settings.microphone) {
           Text("Automatic").tag(String?.none)
@@ -341,16 +342,20 @@ struct PrivacySettings: View {
 
 struct HistoryView: View {
   var history: History?
+  var isKept = true
   @State private var search = ""
   @State private var entries: [History.Entry] = []
   @State private var copied: Int64?
 
   var body: some View {
-    Group {
+    VStack(spacing: 0) {
+      if !entries.isEmpty || !search.isEmpty {
+        SwiftUI.TextField("", text: $search, prompt: Text("Search")).textFieldStyle(.roundedBorder).labelsHidden().padding(Theme.medium).accessibilityLabel("Search the history")
+      }
       if entries.isEmpty {
         ContentUnavailableView(
           search.isEmpty ? "Nothing yet" : "Nothing found", systemImage: search.isEmpty ? "text.quote" : "magnifyingglass",
-          description: Text(search.isEmpty ? "What you dictate is kept here, on this Mac only." : "Try another word."))
+          description: Text(!search.isEmpty ? "Try another word." : isKept ? "What you dictate is kept here, on this Mac only." : "No history is kept. You can change that under Privacy."))
       } else {
         List(entries) { entry in
           VStack(alignment: .leading, spacing: Theme.small) {
@@ -371,8 +376,7 @@ struct HistoryView: View {
         }
       }
     }
-    .searchable(text: $search, prompt: "Search")
-    .frame(minWidth: 380, minHeight: 300)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .onAppear(perform: load)
     .onChange(of: search) { load() }
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in load() }
