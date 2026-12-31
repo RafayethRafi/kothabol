@@ -63,6 +63,7 @@ import SwiftUI
       let states: [(String, PillModel.State, String, String)] = [
         ("listening", .listening, "en", ""), ("listening-bn", .listening, "bn", ""), ("words", .listening, "en", "and so my fellow Americans ask not what your country"), ("working", .working, "bn", ""),
         ("language", .language, "bn", ""), ("password", .problem(.init(title: "This is a password field. Kothabol never writes there.")), "en", ""),
+        ("updated", .problem(.init(title: "Kothabol was updated or moved while it was running. It has to start again.", text: "Hello, hello, how are you?", button: .restart)), "en", ""),
         ("moved", .problem(.init(title: "The cursor has moved, so nothing was written.", text: "Please send the report before Friday, and copy me in.", button: .insertHere)), "en", ""),
       ]
       for (name, state, language, words) in states {

@@ -11,7 +11,9 @@ Scripts/build_engine.sh >/dev/null 2>.build/engine.log || { cat .build/engine.lo
 source Scripts/toolchain.sh
 swift build -c "$kind" --product Kothabol ${swift_flags[@]+"${swift_flags[@]}"}
 binary="$(swift build -c "$kind" --show-bin-path ${swift_flags[@]+"${swift_flags[@]}"})/Kothabol"
-app=build/Kothabol.app
+app="${KOTHABOL_APP:-build/Kothabol.app}"
+# macOS takes the permissions away from a running app whose file is replaced
+if pgrep -f "$app/Contents/MacOS/" >/dev/null; then echo "Kothabol is running from $app. Quit it first, or set KOTHABOL_APP to another place." >&2; exit 1; fi
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Kothabol"

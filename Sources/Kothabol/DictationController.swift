@@ -30,6 +30,7 @@ import os
   private var pressedAt = 0.0
   private var language = "en"
 
+  private let ownFile = OwnFile()
   private static let longest = 20.0 * 60
   // times only, never what was said
   private static let log = Logger(subsystem: "io.github.rafayethrafi.kothabol", category: "dictation")
@@ -48,7 +49,11 @@ import os
 
   private typealias App = (process: pid_t, name: String, bundle: String?)
   private static var frontApp: App? {
-    NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.localizedName ?? "", $0.bundleIdentifier) }
+    NSWorkspace.shared.frontmostApplication.map { app in
+      // the name in the Finder: some apps give their process another one, which nobody knows
+      let name = app.bundleURL.map { FileManager.default.displayName(atPath: $0.path) }.map { $0.hasSuffix(".app") ? String($0.dropLast(4)) : $0 }
+      return (app.processIdentifier, name ?? app.localizedName ?? "", app.bundleIdentifier)
+    }
   }
 
   private static var now: Double { ProcessInfo.processInfo.systemUptime }
@@ -258,12 +263,19 @@ import os
       return (now, now.surroundings(), now.takesNoText, now.selection())
     }.value
     guard let now, now.isSame(as: field) else { return fail("The cursor has moved, so nothing was written.", .insertHere) }
+    let outdated = "Kothabol was updated or moved while it was running. It has to start again."
+    if now.obstacle == .notAllowed, ownFile.hasChanged { return fail(outdated, .restart) }
     if let obstacle = now.obstacle { return fail(Self.explain(obstacle, now), obstacle == .notAllowed ? .accessibility : nil) }
     guard !deaf else { return fail("There is no text field here.", .insertHere) }
     // asking took a moment, in which the user may have gone elsewhere
     guard Self.frontApp?.process == now.process else { return fail("The cursor has moved, so nothing was written.", .insertHere) }
     let fitted = Joiner.fit(text, into: place, script: script)
-    guard await inserter.insert(fitted, direct: { now.insertDirectly(fitted) }) != .refused else { return fail("\(now.app) did not take the text.", .insertHere) }
+    guard await inserter.insert(fitted, direct: { now.insertDirectly(fitted) }) != .refused else {
+      // macOS can withhold the paste without telling: look for its reasons before blaming the other app
+      if ownFile.hasChanged { return fail(outdated, .restart) }
+      if !Permissions.accessibility { return fail(Self.explain(.notAllowed, now), .accessibility) }
+      return fail("\(now.app) did not take the text.", .insertHere)
+    }
     // another program can have read the clipboard, so where the app tells its cursor, that must have moved
     let moved = await Task.detached { () -> Bool in
       for _ in 0..<20 {
@@ -306,6 +318,16 @@ import os
     Task { await put(text, into: await Task.detached { () -> TextField? in front.map { TextField(in: $0) } }.value, script) }
   }
 
+  private func restart() {
+    // the text is only in memory when no history is kept
+    if !settings.keepsHistory { copyLast() }
+    let options = NSWorkspace.OpenConfiguration()
+    options.createsNewApplicationInstance = true
+    NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: options) { app, _ in
+      Task { @MainActor in if app != nil { NSApp.terminate(nil) } }
+    }
+  }
+
   private func pressed(_ button: PillModel.Problem.Button) {
     switch button {
     case .accessibility:
@@ -319,6 +341,7 @@ import os
       openModels()
       pill.hide()
     case .insertHere: insertLast()
+    case .restart: restart()
     }
   }
 }

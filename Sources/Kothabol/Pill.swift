@@ -17,7 +17,7 @@ import SwiftUI
     var text: String?
     var button: Button?
 
-    enum Button: Equatable { case accessibility, microphone, models, insertHere }
+    enum Button: Equatable { case accessibility, microphone, models, insertHere, restart }
   }
 
   var state: State?
@@ -81,6 +81,7 @@ struct PillView: View {
       case .microphone: Button("Open Settings") { press(.microphone) }
       case .models: Button("Download…") { press(.models) }
       case .insertHere: Button("Insert here") { press(.insertHere) }
+      case .restart: Button("Restart") { press(.restart) }
       case nil: EmptyView()
       }
       Button(action: close) { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }.buttonStyle(.plain).foregroundStyle(.white.opacity(0.6)).accessibilityLabel("Close")
