@@ -166,19 +166,25 @@ private struct Note: View {
 
 /// The one window of the app: what was dictated comes first, what can be changed is beside it.
 struct MainView: View {
-  enum Tab: Hashable { case history, dictation, text, languages, privacy }
+  enum Tab: String, CaseIterable { case history = "History", dictation = "Dictation", text = "Text", languages = "Languages", privacy = "Privacy" }
   var home: Home
   @State var tab = Tab.history
 
   var body: some View {
-    TabView(selection: $tab) {
-      HistoryView(history: home.history, isKept: home.settings.keepsHistory).tabItem { Label("History", systemImage: "text.quote") }.tag(Tab.history)
-      GeneralSettings(home: home).tabItem { Label("Dictation", systemImage: "mic") }.tag(Tab.dictation)
-      TextSettings(settings: home.settings).tabItem { Label("Text", systemImage: "text.cursor") }.tag(Tab.text)
-      LanguageSettings(home: home).tabItem { Label("Languages", systemImage: "globe") }.tag(Tab.languages)
-      PrivacySettings(home: home).tabItem { Label("Privacy", systemImage: "hand.raised") }.tag(Tab.privacy)
+    VStack(spacing: 0) {
+      Picker("Page", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+        .pickerStyle(.segmented).labelsHidden().padding(.horizontal, Theme.large).padding(.top, Theme.large).padding(.bottom, Theme.medium)
+      Group {
+        switch tab {
+        case .history: HistoryView(history: home.history, isKept: home.settings.keepsHistory)
+        case .dictation: GeneralSettings(home: home)
+        case .text: TextSettings(settings: home.settings)
+        case .languages: LanguageSettings(home: home)
+        case .privacy: PrivacySettings(home: home)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .padding(Theme.medium)
     .frame(minWidth: 520, minHeight: 460)
   }
 }
@@ -350,7 +356,7 @@ struct HistoryView: View {
   var body: some View {
     VStack(spacing: 0) {
       if !entries.isEmpty || !search.isEmpty {
-        SwiftUI.TextField("", text: $search, prompt: Text("Search")).textFieldStyle(.roundedBorder).labelsHidden().padding(Theme.medium).accessibilityLabel("Search the history")
+        SwiftUI.TextField("", text: $search, prompt: Text("Search")).textFieldStyle(.roundedBorder).labelsHidden().padding(.horizontal, Theme.large).padding(.bottom, Theme.medium).accessibilityLabel("Search the history")
       }
       if entries.isEmpty {
         ContentUnavailableView(
