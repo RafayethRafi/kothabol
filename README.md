@@ -41,7 +41,7 @@ For Bangla with some English words in it, use Bangla.
 
 ### If Kothabol is gone from Applications
 
-*Move to Trash* in the warning of macOS removes it. Install it again and click *Done* the next time.
+*Move to Trash* in the warning of macOS removes it. Install it again and click *Done* the next time. With Homebrew, use `brew reinstall --cask rafayethrafi/tap/kothabol`: `brew install` believes that it is still there.
 
 ### If the text does not appear
 
